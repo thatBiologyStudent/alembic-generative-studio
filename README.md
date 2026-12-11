@@ -130,6 +130,7 @@ Add as many providers as you like under **Providers** (the gear icon). Each one 
 | Free | Cloudflare Workers AI (chat + images, see [below](#free-providers)), NVIDIA NIM (chat + images), CivitAI (images, free tier + Buzz), Bing Image Creator (via the [Bing Image Sidecar extension](https://github.com/thatBiologyStudent/bing-image-sidecar-orchestrator)) |
 | Cloud | OpenAI (chat + images), Anthropic, Google Gemini (chat + Gemini image / Imagen), xAI (chat + images), Mistral, DeepSeek, Groq, Together, DeepInfra (chat + images) |
 | Aggregators & subscriptions | OpenRouter (chat + images + video), NanoGPT (chat + images + video), Sogni AI (chat + images + video, see [below](#sogni-ai)), OpenArt (images, sign in with your account, see [below](#openart)), LiteRouter (chat + images), Featherless, ArliAI, OpenCode Go, Command Code, Chutes, Requesty |
+| Agents (ACP, local only) | Mistral Vibe, Gemini CLI, Codex, GitHub Copilot CLI, Qwen Code, OpenCode, Kimi Code, or any ACP agent (chat only, see [below](#acp-agents-local-only)) |
 | Local | Ollama, LM Studio, AUTOMATIC1111 / Forge, SD.Next, ComfyUI |
 | Other | Custom OpenAI-compatible, Google Flow (via the [Flow Sidecar extension](https://github.com/thatBiologyStudent/flow-sidecar-orchestrator), see [below](#google-flow-flow-sidecar-extension)), Demo (offline) |
 
@@ -222,6 +223,19 @@ The extension only connects on `http://localhost:5178`, `http://127.0.0.1:5178` 
 - Sizes keep the short edge at 512 px or more and are scaled to the requested size afterwards.
 - When Sogni pauses a job (daily trial limit, a one-time consent, credits), Alembic shows Sogni's own reason.
 - For **Animate**, LTX 2.5, LTX 2.3, WAN 2.2 and MiniMax H3 are available. MiniMax H3 only renders 16:9 or 9:16, so other image shapes are padded for the upload and cropped back out of the video.
+
+### ACP agents (local only)
+
+Coding-agent CLIs that speak the [Agent Client Protocol](https://agentclientprotocol.com) can be used as **chat models** with the account or subscription you already signed in with: Mistral Vibe, Gemini CLI, Codex (through its ACP adapter), GitHub Copilot CLI, Qwen Code, OpenCode, Kimi Code, or any other ACP agent by its command. They only work in the **local version (start.bat)** and the **Windows app**, because Alembic has to start the program on your computer; the website hides them.
+
+1. Install the agent and sign in once in a terminal (for example run `gemini` or `vibe`), or put its API key under **Environment variables** in the provider dialog.
+2. **Add provider → Agents (ACP)**, pick the agent, then **Test & load models**. The models come from the agent.
+
+- The agent runs in an empty temporary folder. Alembic offers it no file system or terminal access and declines every permission request, so it can't change anything on your computer through Alembic.
+- Agents can't receive Alembic's tools the way an API does: the tools are described in the prompt and the agent answers with a small JSON block, which Alembic runs. This works well with strong models but is less reliable than real tool calls.
+- Each message starts a fresh agent session with the whole conversation, so replies take longer than with an API.
+- **Gemini CLI: use a Gemini API key** (`GEMINI_API_KEY=…` under Environment variables). Google forbids other apps from using a Gemini CLI Google sign-in and has suspended accounts for it.
+- Claude Code is not offered: Anthropic's terms don't allow Claude.ai subscriptions in other apps. Check your plan's terms for any other subscription; an API key is always fine.
 
 ### Animate (animated WebP)
 
