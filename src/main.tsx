@@ -9,7 +9,6 @@ import { OAuthCallback } from './features/settings/OAuthCallback';
 import { Toasts } from './components/Toasts';
 import { OutputFolderBanner } from './components/OutputFolderBanner';
 import { PwaUpdatePrompt } from './components/Pwa';
-import { SyncDialogHost } from './features/sync/SyncDialog';
 import { SiteAnalytics } from './components/SiteAnalytics';
 import { ensureDemoConnections } from './features/settings/bootstrap';
 import { BASE } from './lib/base';
@@ -40,7 +39,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <ConfirmHost />
       <OutputFolderBanner />
       <PwaUpdatePrompt />
-      <SyncDialogHost />
       <SiteAnalytics />
       <DramatisBridge />
     </BrowserRouter>

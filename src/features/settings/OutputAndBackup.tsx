@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Download, FolderOpen, HardDrive, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
-import { openSync } from '../sync/SyncDialog';
+import { Archive, Download, FolderOpen, HardDrive, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import { exportAll, protectStorage, restoreAll, storageProtected } from '../../db/backup';
 import { getSetting } from '../../db/repo';
 import {
@@ -179,16 +178,14 @@ export function BackupSection() {
         browser or computer, or as insurance against the browser clearing site data.
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg px-3 py-2">
-        <ArrowLeftRight size={15} className="text-muted" />
-        <span className="mr-auto text-xs text-muted">
-          <b className="text-zinc-200">Sync with another device</b> — send projects, providers and settings directly to another browser with a short code.
+        <Archive size={15} className="shrink-0 text-muted" />
+        <span className="text-xs text-muted">
+          <b className="text-zinc-200">Moving to the app?</b> Back up everything here, then in the{' '}
+          <a className="text-accent2 underline" href="https://github.com/thatBiologyStudent/alembic-generative-studio-client" target="_blank" rel="noreferrer">
+            Windows or Android app
+          </a>{' '}
+          open Settings → Backup &amp; restore → Restore. The app can also sync between your PC and phone over your Wi-Fi.
         </span>
-        <button className="btn" onClick={() => openSync('send')}>
-          <ArrowUpFromLine size={14} /> Send
-        </button>
-        <button className="btn" onClick={() => openSync('receive')}>
-          <ArrowDownToLine size={14} /> Receive
-        </button>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <button

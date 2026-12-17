@@ -30,7 +30,7 @@ Prefer an installed app? [Alembic Generative Studio Client](https://github.com/t
 - **Sprite mode.** Generate on a solid background colour of your choice and get transparent PNGs. The background is removed by hand (sliders, eyedropper, live preview), with settings tuned once for a whole batch, or automatically, optionally checked by a vision model. The same Remove background tab works on any image. It uses the same keying as the standalone [Bios Background Remover](https://github.com/thatBiologyStudent/bios-background-remover).
 - **The assistant asks before switching models.** If the current setup can't do something, it proposes a model and waits for your Allow / Decline.
 - **Gallery.** Favourites, filters, and **Select** to delete many images at once. Deleting also removes the image's saved file from your output folder.
-- **Saving, backup and sync.** Optional auto-save to a folder or downloads, project export/import, a full backup to one `.zip`, and direct device-to-device sync with a short code.
+- **Saving and backup.** Optional auto-save to a folder or downloads, project export/import, and a full backup to one `.zip` that the app can restore.
 - **Runs anywhere.** Locally with one double-click, as a static site on Vercel with an optional built-in CORS proxy, as an installable web app (PWA), or as the [Windows and Android app](https://github.com/thatBiologyStudent/alembic-generative-studio-client). Works with mouse and touch.
 
 ## Screenshots
@@ -92,21 +92,11 @@ Then open http://localhost:5178.
 
 `npm run build` produces a static site in `dist/`. On Vercel, import the repo and choose the **Vite** preset. `vercel.json` already contains the SPA rewrite, and `api/proxy.ts` provides the optional CORS proxy as an Edge Function. On other static hosts everything works except the proxy.
 
-## Sync between devices
+## Moving your data
 
-Move projects, providers and settings from one browser to another with a short code, e.g. from the app on your PC (`start.bat`) to the website on your phone, or between two computers.
+Everything lives in the browser you use. **Settings → Backup & restore → Backup everything** saves all projects (chats and images), providers and settings to one `.zip`; **Restore** on another browser or in the [Windows and Android app](https://github.com/thatBiologyStudent/alembic-generative-studio-client) brings them back. New projects are added; projects that are already there are kept as they are.
 
-1. On the device that has the data: **Sync** (project list) → **Send from this device**. Choose what to send: all or chosen projects (with chats and images), providers (API keys only if you tick it), settings. Click **Create code**.
-2. On the other device: **Sync** → **Receive on this device** and enter the code, or scan the QR code with a phone.
-3. Both devices show the same 4-digit **check number**. If they match, click **Send now** on the sending device.
-
-What happens on the receiving device: new projects are added; a project it already has is replaced only when the sent copy is newer; providers are added or updated (an existing key is kept when none is sent); settings are taken over (reload afterwards to apply them).
-
-How it works: the two browsers connect directly with WebRTC and the data goes straight from one to the other, encrypted. A small relay (`/api/sync`) only passes on the connection handshake (a few KB) for up to 10 minutes; it never sees projects, images, settings or keys. Both devices must be open at the same time, and both need internet access or the same Wi-Fi. Some company, school or mobile networks block direct connections; then try another network or a phone hotspot.
-
-**Setup for your own deployment:** the relay needs a small Redis database. In Vercel: your project → **Storage** (Marketplace) → **Upstash for Redis** → create (the free plan is plenty) → connect it to the project, then redeploy. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` / `_TOKEN` also work). Without it, `/api/sync` answers "Sync is not set up on this server".
-
-**Local copies (`start.bat`)** relay their handshakes through the public deployment (`https://thatbio.vercel.app/tools/alembic/api/sync`), so a local copy and the website can sync with each other. Set the environment variable `ALEMBIC_SYNC_SERVER` to change that: another deployment's `…/api/sync` URL, or `local` to keep codes on this machine only (then only browsers on this PC can use them).
+The app can also sync directly between your PC and your phone over your home Wi-Fi, without any server in between.
 
 ## Install as an app (PWA)
 

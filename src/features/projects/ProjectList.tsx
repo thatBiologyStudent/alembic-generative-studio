@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeftRight, Download, FolderOpen, ImageIcon, MoreVertical, Pencil, Plus, Settings, Trash2, Upload } from 'lucide-react';
+import { Download, FolderOpen, ImageIcon, MoreVertical, Pencil, Plus, Settings, Trash2, Upload } from 'lucide-react';
 import { CommunityLinks } from '../../components/CommunityLinks';
-import { openSync } from '../sync/SyncDialog';
 import { db, type Project } from '../../db/schema';
 import { createProject, deleteProject, exportProject, importProject, updateProject } from '../../db/repo';
 import { protectStorage, restoreAll } from '../../db/backup';
@@ -59,9 +58,6 @@ export function ProjectList() {
             <Upload size={15} /> Import
           </button>
           <InstallButton />
-          <button className="btn" onClick={() => openSync('send')} title="Send to or receive from another device">
-            <ArrowLeftRight size={15} /> Sync
-          </button>
           <CommunityLinks />
           <Link to="/settings" className="btn">
             <Settings size={15} /> Providers
