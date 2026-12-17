@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://thatbio.vercel.app/tools/alembic/"><img src="https://img.shields.io/badge/Try_here-%E2%86%92-b8742a?style=for-the-badge" alt="Try here"></a>
   <a href="https://github.com/thatBiologyStudent/alembic-generative-studio-client"><img src="https://img.shields.io/badge/Windows_%26_Android_app-%E2%86%92-5b3fd1?style=for-the-badge" alt="Windows and Android app"></a>
+  <a href="https://discord.gg/xmERHKqrb5"><img src="https://img.shields.io/badge/Join-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"></a>
 </p>
 
 Alembic is a web app where you chat with an LLM that writes prompts, generates images, **looks at the results** and iterates until they match what you asked for. Any image can be opened full size and reworked: inpaint, img2img, variations, remove the background, extract a reusable character prompt, describe, upscale.
