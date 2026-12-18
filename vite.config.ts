@@ -133,6 +133,17 @@ function addonManifestPlugin(): Plugin {
 }
 
 /**
+ * Virtual-module ids are served to the browser as /@id/__x00__… URLs, and the browser
+ * normalises any / and . segments in that URL — an id built from the raw source (e.g.
+ * '\0stub-addon:../../addon/CardImageButton') collapsed to /addon/CardImageButton and the
+ * dev server could no longer load it. So every stub gets a key derived from its source with
+ * only [A-Za-z0-9_-] kept, plus a map from that key back to the stub code.
+ */
+function safeStubKey(source: string): string {
+  return source.replace(/[^A-Za-z0-9_-]/g, '_');
+}
+
+/**
  * Web builds only: resolve addon-only modules to empty stubs. main.tsx imports
  * the addon startup dynamically behind IS_ADDON and schema.ts imports
  * fake-indexeddb statically, but Rollup keeps imports even in statically dead
@@ -153,7 +164,13 @@ function stubAddonModulesPlugin(): Plugin {
     // imported by src/features/viewer/Viewer.tsx
     '../../addon/CardImageButton': 'export function CardImageButton() { return null; }',
   };
-  const stubId = (source: string) => `\0stub-addon:${source}`;
+  const stubCodeByKey: Record<string, string> = {};
+  for (const [source, code] of Object.entries(stubs)) {
+    const key = safeStubKey(source);
+    if (key in stubCodeByKey) throw new Error(`stub-addon: key collision on "${key}"`);
+    stubCodeByKey[key] = code;
+  }
+  const stubId = (source: string) => `\0stub-addon:${safeStubKey(source)}`;
   return {
     name: 'stub-addon-modules',
     enforce: 'pre',
@@ -163,7 +180,7 @@ function stubAddonModulesPlugin(): Plugin {
     },
     load(id) {
       if (id.startsWith('\0stub-addon:')) {
-        return stubs[id.slice('\0stub-addon:'.length)];
+        return stubCodeByKey[id.slice('\0stub-addon:'.length)] ?? null;
       }
       return null;
     },
@@ -184,7 +201,15 @@ function stubWebOnlyModulesPlugin(): Plugin {
     '@vercel/analytics/react': 'export function Analytics() { return null; }',
     '@vercel/analytics': 'export function track() {}',
   };
-  const stubId = (source: string) => `\0stub-web-only:${source}`;
+  // Same URL-safety rule as stubAddonModulesPlugin: the sources contain '/' (and ':',
+  // '@'), which must not end up in the virtual id the browser requests.
+  const stubCodeByKey: Record<string, string> = {};
+  for (const [source, code] of Object.entries(stubs)) {
+    const key = safeStubKey(source);
+    if (key in stubCodeByKey) throw new Error(`stub-web-only: key collision on "${key}"`);
+    stubCodeByKey[key] = code;
+  }
+  const stubId = (source: string) => `\0stub-web-only:${safeStubKey(source)}`;
   return {
     name: 'stub-web-only-modules',
     enforce: 'pre',
@@ -194,7 +219,7 @@ function stubWebOnlyModulesPlugin(): Plugin {
     },
     load(id) {
       if (id.startsWith('\0stub-web-only:')) {
-        return stubs[id.slice('\0stub-web-only:'.length)];
+        return stubCodeByKey[id.slice('\0stub-web-only:'.length)] ?? null;
       }
       return null;
     },
