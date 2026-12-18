@@ -40,7 +40,7 @@ export function Welcome() {
               <h2 className="mb-1 text-lg font-semibold">No projects yet</h2>
               <p className="text-sm text-muted">
                 A project holds a chat, its images and generation settings. Offline demo connections are set up so you can try it right away;
-                add your own OpenAI, Claude, Ollama, A1111, SD.Next or ComfyUI under Connections.
+                add your own OpenAI, Claude, Ollama, A1111, SD.Next or ComfyUI in Settings → Providers.
               </p>
             </div>
           ) : (
