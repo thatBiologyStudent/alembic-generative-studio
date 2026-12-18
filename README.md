@@ -35,13 +35,19 @@ Prefer an installed app? [Alembic Generative Studio Client](https://github.com/t
 
 ## Screenshots
 
-**Workspace:** chat on the left, gallery on the right. Here a four-line list became a batch of 3:4 portraits, each one passed the AI check (✓).
+**Workspace:** projects on the left, the gallery in the middle, the assistant chat on the right. Here a four-line list became a batch of four portraits, each one passed the AI check (✓).
 
 ![Workspace with chat and gallery](docs/screenshots/workspace.png)
 
-**Full view with actions:** paint a mask and describe the change (Edit / Inpaint), or turn a character into a reusable prompt (Extract character).
+**Full view:** everything you can do with one image sits next to it: edit and inpaint, img2img, crop, animate, remove the background, upscale, or extract a character, style, pose or description.
+
+![Image actions in the full view](docs/screenshots/viewer-actions.png)
+
+**Edit / Inpaint:** paint over the part to change and describe the change.
 
 ![Edit and inpaint panel](docs/screenshots/viewer-edit.png)
+
+**Extract character** turns a character into a reusable prompt you can save as a preset.
 
 ![Extract character panel](docs/screenshots/viewer-extract.png)
 
@@ -49,13 +55,13 @@ Prefer an installed app? [Alembic Generative Studio Client](https://github.com/t
 
 ![Project list](docs/screenshots/projects.png)
 
-**Providers:** presets for cloud APIs, aggregators and local servers. Add as many as you like.
+**Providers:** presets for free services, aggregators, cloud APIs and local servers. Add as many as you like.
 
 ![Add provider dialog](docs/screenshots/add-provider.png)
 
-**Settings:** image output to disk, backup and restore.
+**Settings:** image output to disk, backup and restore, and moving your data to the Windows or Android app.
 
-![Settings page](docs/screenshots/settings.png)
+![Backup and restore settings](docs/screenshots/settings.png)
 
 *The screenshots use the built-in offline demo provider, which draws placeholder images. Connect a real provider to get real images.*
 
