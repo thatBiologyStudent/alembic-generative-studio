@@ -15,7 +15,10 @@ const sizeProps = {
   },
 };
 
-export function buildTools(caps: BackendCapabilities, slots: { edit?: BackendCapabilities; canUpscale: boolean; img2imgBlocked?: boolean }): ToolDef[] {
+export function buildTools(
+  caps: BackendCapabilities,
+  slots: { edit?: BackendCapabilities; canUpscale: boolean; img2imgBlocked?: boolean; extraTools?: ToolDef[] }
+): ToolDef[] {
   const tools: ToolDef[] = [
     {
       name: 'generate_image',
@@ -170,5 +173,6 @@ export function buildTools(caps: BackendCapabilities, slots: { edit?: BackendCap
       },
     });
   }
+  if (slots.extraTools?.length) tools.push(...slots.extraTools);
   return tools;
 }

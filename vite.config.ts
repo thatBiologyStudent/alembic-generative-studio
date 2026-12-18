@@ -137,13 +137,21 @@ function addonManifestPlugin(): Plugin {
  * the addon startup dynamically behind IS_ADDON and schema.ts imports
  * fake-indexeddb statically, but Rollup keeps imports even in statically dead
  * branches — without these stubs the web build would emit the SDK, the mock
- * host and fake-indexeddb. Addon builds resolve the real modules.
+ * host and fake-indexeddb. runAgent.ts and Viewer.tsx likewise import the
+ * addon card bridge / card button, which carry host code and card strings.
+ * Addon builds resolve the real modules. Keys are the import specifiers exactly
+ * as written in the importing file.
  */
 function stubAddonModulesPlugin(): Plugin {
   const stubs: Record<string, string> = {
     'fake-indexeddb': 'export const indexedDB = undefined; export const IDBKeyRange = undefined;',
     './addon/startup': "export async function prepareAddonStartup() { return '/'; } export function renderAddonStartupError() {}",
     './addon/fonts': 'export function installAddonFonts() {}',
+    // imported by src/agent/runAgent.ts
+    '../addon/agentBridge':
+      'export async function cardPromptLines() { return undefined; } export function cardTools() { return []; } export async function execCardTool() { return undefined; }',
+    // imported by src/features/viewer/Viewer.tsx
+    '../../addon/CardImageButton': 'export function CardImageButton() { return null; }',
   };
   const stubId = (source: string) => `\0stub-addon:${source}`;
   return {

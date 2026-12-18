@@ -1,0 +1,52 @@
+name: Addon release
+
+on:
+  push:
+    tags:
+      - 'addon-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check the tag matches the addon manifest version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./addon/manifest.json').version")
+          if [ "$GITHUB_REF_NAME" != "addon-v$VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match addon manifest version $VERSION"
+            echo "Bump addon/manifest.json or re-tag."
+            exit 1
+          fi
+          # Pre-release only when the VERSION carries a suffix (0.4.0-beta.1).
+          # Do NOT key this off the whole tag: 'addon-v...' always contains a
+          # dash, and Mezzanine's stable channel reads GitHub's
+          # releases/latest, which skips releases marked as pre-releases — so
+          # every addon release would be invisible to stable users.
+          if [[ "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - run: npm run build:addon
+
+      - run: npm run pack:addon
+
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.mzaddon
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}

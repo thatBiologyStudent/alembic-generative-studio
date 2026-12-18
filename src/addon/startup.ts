@@ -6,7 +6,9 @@
  *    blobs into the in-memory Dexie;
  * 4. register the write-through persistence hooks;
  * 5. build the in-memory connections from the host's text/image connections;
- * 6. resolve the launch route (card action → the card's project).
+ * 6. resolve the launch route (card action → the card's project);
+ * 7. start the background model-list fill-in for connections with no saved
+ *    models (after the route, so it never delays the first render).
  *
  * Returns the initial route for the MemoryRouter. main.tsx imports this
  * module dynamically behind IS_ADDON; the web build stubs it out (see
@@ -17,7 +19,7 @@ import { setHost } from './host';
 import { installAddonFonts } from './fonts';
 import { preloadLocalStorage } from './storageBridge';
 import { flushAddonPersistence, preloadAddonPersistence, registerAddonPersistence } from './persistence';
-import { loadAddonConnections } from './connections';
+import { loadAddonConnections, startBackgroundModelFetch } from './connections';
 import { resolveLaunchEntry } from './actions';
 import { setAddonLoadingText } from './loadingState';
 
@@ -40,7 +42,7 @@ export async function prepareAddonStartup(): Promise<string> {
     setAddonLoadingText(`Loading images… ${loaded} / ${total}`);
   });
   registerAddonPersistence();
-  await loadAddonConnections();
+  const conns = await loadAddonConnections();
 
   // Persist on hide/unload too: the frame can be closed without Done.
   window.addEventListener('pagehide', () => void flushAddonPersistence());
@@ -48,5 +50,8 @@ export async function prepareAddonStartup(): Promise<string> {
     if (document.visibilityState === 'hidden') void flushAddonPersistence();
   });
 
-  return resolveLaunchEntry();
+  const route = await resolveLaunchEntry();
+  // Only now: the background model-list fetches must not compete with startup.
+  startBackgroundModelFetch(conns);
+  return route;
 }

@@ -31,6 +31,8 @@ export function systemPrompt(
     persona?: string;
     /** the user blocked all img2img routes */
     img2imgBlocked?: boolean;
+    /** extra lines appended before the project brief (the addon build passes its card section here) */
+    extraLines?: string[];
   } = { canEdit: true, canUpscale: true },
 ): string {
   const d = project.defaults;
@@ -164,6 +166,7 @@ export function systemPrompt(
         'In character reference mode the reference image keeps its own style and the preset is not added.',
     );
   }
+  if (slots.extraLines?.length) lines.push('', ...slots.extraLines);
   if (project.notes?.trim()) lines.push('', 'Project brief from the user:', project.notes.trim());
   return lines.join('\n');
 }

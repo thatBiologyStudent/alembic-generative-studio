@@ -17,6 +17,7 @@ import { activePresets } from '../lib/styles';
 import { activeAgentPreset } from '../lib/agentPresets';
 import { buildTools } from './tools';
 import { recommendedFor } from '../lib/recommended';
+import { cardPromptLines, cardTools, execCardTool } from '../addon/agentBridge';
 
 const MAX_VISION_IMAGES = 6;
 const MAX_STEPS = 12;
@@ -173,6 +174,10 @@ async function execTool(
     return ' RETRY LIMIT REACHED: do not generate again for this request; tell the user what is still off.';
   };
   try {
+    // addon build: card tools are dispatched through the stubbed agentBridge
+    // module, so no card code or strings reach the web build
+    const card = await execCardTool(project, name, args);
+    if (card) return { ...base, ...card };
     if (name === 'list_models') return { ...base, content: await listModelsTool(project, args) };
     if (name === 'request_model_change') {
       const r = await requestModelChange(project, args, callId, signal);
@@ -343,6 +348,8 @@ export async function runAgent(projectId: string, text: string, imageIds: string
       const presets = act; // only switched-on presets reach the model
       const agentPreset = await activeAgentPreset(project);
       const img2imgBlocked = !!project.defaults.img2imgBlocked;
+      // addon build, card-linked project: the card's prompt section (stubbed module on web)
+      const cardLines = await cardPromptLines(project);
       try {
         res = await llm.chat({
           model,
@@ -353,9 +360,12 @@ export async function runAgent(projectId: string, text: string, imageIds: string
             presets,
             persona: agentPreset?.prompt,
             img2imgBlocked,
+            extraLines: cardLines,
           }),
           messages: history,
-          tools: caps ? buildTools(caps, { edit: editTarget?.backend.capabilities, canUpscale, img2imgBlocked }) : undefined,
+          tools: caps
+            ? buildTools(caps, { edit: editTarget?.backend.capabilities, canUpscale, img2imgBlocked, extraTools: cardTools(project) })
+            : undefined,
           signal: ctrl.signal,
           onText: (d) => {
             streamed += d;

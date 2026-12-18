@@ -1,5 +1,5 @@
 /**
- * Source: copied from mezzanine-addon-template sdk/mezzanine.ts (API v2, SDK 1.1.0).
+ * Source: copied from mezzanine-addon-template sdk/mezzanine.ts (API v2, SDK 1.2.0).
  * The Mezzanine addon SDK — one dependency-free file you can copy into any project.
  *
  * Addons run in a sandboxed iframe (origin "null") inside Mezzanine and talk to
@@ -13,7 +13,7 @@
  * structured-cloneable JSON; images cross as base64 data URLs.
  */
 
-export const SDK_VERSION = 'mezzanine-sdk/1.1.0';
+export const SDK_VERSION = 'mezzanine-sdk/1.2.0';
 
 export type ErrorCode =
   | 'unknown_method'
@@ -128,6 +128,12 @@ export interface ToolDef {
   parameters: Record<string, unknown>;
 }
 
+/** A saved model offered on a connection list (id = the model name the provider expects). */
+export interface ConnectionModel {
+  id: string;
+  label: string;
+}
+
 /** One of the user's text connections — names only, never URLs or keys. */
 export interface TextConnection {
   id: string;
@@ -135,6 +141,10 @@ export interface TextConnection {
   preset: string;
   /** The connection the host picks by default for task 'creation'. */
   isDefault: boolean;
+  /** The user's saved models on this connection (Settings → Models). */
+  models: ConnectionModel[];
+  /** The model Settings → Default Models assigns to the chat task, when on this connection. */
+  defaultModel?: string;
 }
 
 export interface TextModel {
@@ -168,6 +178,10 @@ export interface ImageConnection {
   capabilities: ImageCapabilities;
   /** The connection behind the app's normal image profile. */
   isDefault: boolean;
+  /** The user's saved image models on this connection (Settings → Models). */
+  models: ConnectionModel[];
+  /** The model Settings → Default Models assigns to the image task, when on this connection. */
+  defaultModel?: string;
 }
 
 /** Provider-published defaults for a model. */
@@ -372,6 +386,45 @@ export interface CardsSaveResult {
   created: boolean;
 }
 
+/** One NPC or location of a world card, with its image when it has one. */
+export interface CardImageEntry {
+  id: string;
+  name: string;
+  /** The NPC's short description, or the location's description. */
+  description: string;
+  /** The entry's visual tags, when it has any. */
+  visualTags?: string;
+  /** Image as a data URL, when the entry has a readable one. */
+  image?: string;
+  /** 'card': prewritten on the card; 'chat': discovered in one of its chats. */
+  source: 'card' | 'chat';
+  /** Chat entries only: the chat the entry was discovered in. */
+  chatId?: string;
+  chatTitle?: string;
+}
+
+export interface CardsImagesResult {
+  /** The card's portrait as a data URL, when it has one. */
+  portrait?: string;
+  npcs: CardImageEntry[];
+  locations: CardImageEntry[];
+}
+
+export interface CardsSetImageParams {
+  /** The card to patch. */
+  id: string;
+  target: 'portrait' | 'npc' | 'location';
+  /** Required for 'npc' and 'location': the entry's id (see cards.images). */
+  targetId?: string;
+  /**
+   * Patch this chat's discovered NPCs/locations instead of the card's own.
+   * The chat must belong to the card; needs the chat.read permission too.
+   */
+  chatId?: string;
+  /** png, jpeg or webp image data URL (max 10 MB decoded). */
+  image: string;
+}
+
 export interface PersonaSummary {
   id: string;
   name: string;
@@ -466,6 +519,16 @@ export interface Mezzanine {
     get(id: string): Promise<CardGetResult>;
     save(params: CardsSaveParams): Promise<CardsSaveResult>;
     setPortrait(id: string, image: string): Promise<{ ok: true }>;
+    /**
+     * v2: a card's portrait plus its NPC and location entries (world cards).
+     * Chat-discovered entries (source 'chat') appear only with chat.read too.
+     */
+    images(id: string): Promise<CardsImagesResult>;
+    /**
+     * v2: set a card portrait, an NPC portrait or a location backdrop.
+     * Shows a toast with an Undo button in the app.
+     */
+    setImage(params: CardsSetImageParams): Promise<{ ok: true }>;
   };
   personas: {
     list(): Promise<PersonaSummary[]>;
@@ -722,6 +785,8 @@ export async function connect(opts: ConnectOptions = {}): Promise<Mezzanine> {
       save: (params) => call('cards.save', params) as Promise<CardsSaveResult>,
       setPortrait: (id, image) =>
         call('cards.setPortrait', { id, image }) as Promise<{ ok: true }>,
+      images: (id) => call('cards.images', { id }) as Promise<CardsImagesResult>,
+      setImage: (params) => call('cards.setImage', params) as Promise<{ ok: true }>,
     },
     personas: {
       list: () => call('personas.list', {}) as Promise<PersonaSummary[]>,

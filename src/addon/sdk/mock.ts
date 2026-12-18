@@ -1,5 +1,5 @@
 /**
- * Source: copied from mezzanine-addon-template sdk/mock.ts (API v2 mock host).
+ * Source: copied from mezzanine-addon-template sdk/mock.ts (API v2 mock host, SDK 1.2.0).
  * The mock host: what `connect()` returns outside Mezzanine (no parent frame, or
  * no welcome within the timeout). It implements the same `Mezzanine` interface
  * with in-memory fakes so an addon can be developed in a plain browser tab.
@@ -10,8 +10,11 @@ import type {
   BlobGetResult,
   BlobMeta,
   CardGetResult,
+  CardImageEntry,
   CardSummary,
+  CardsImagesResult,
   CardsSaveResult,
+  CardsSetImageParams,
   CharacterCard,
   CurrentChat,
   FileOpenResult,
@@ -37,6 +40,24 @@ import type {
 
 import { MezzanineError } from './mezzanine';
 
+/** An NPC or location with an optional image, as the mock stores it. */
+interface MockImageEntry {
+  id: string;
+  name: string;
+  description: string;
+  visualTags?: string;
+  image?: string;
+}
+
+/** A mock chat on a world card, holding the entries discovered during it. */
+interface MockChat {
+  id: string;
+  cardId: string;
+  title: string;
+  npcs: MockImageEntry[];
+  locations: MockImageEntry[];
+}
+
 interface MockCard {
   id: string;
   kind: 'character' | 'world';
@@ -45,6 +66,9 @@ interface MockCard {
   portrait?: string;
   tags: string[];
   updatedAt: number;
+  /** World cards only: prewritten NPCs and locations. */
+  npcs?: MockImageEntry[];
+  locations?: MockImageEntry[];
 }
 
 /** Stable ids, so standalone URLs like ?action=cardAction&cardId=demo-mira work. */
@@ -89,6 +113,60 @@ function demoCards(): MockCard[] {
           extensions: { foliorp: { card_type: 'world' } },
         },
       },
+      npcs: [
+        {
+          id: 'npc-wick',
+          name: 'Old Wick',
+          description: 'The lamplighter, who knows which lamps stay dark on purpose.',
+          visualTags: 'stooped, brass lighter, oil-stained coat',
+        },
+        {
+          id: 'npc-sela',
+          name: 'Sela',
+          description: 'A tide-singer who reads the wrong tide like a score.',
+          visualTags: 'wet braids, shell necklace',
+          image: svgPortrait('Sela'),
+        },
+      ],
+      locations: [
+        {
+          id: 'loc-lighthouse',
+          name: 'The Glass Lighthouse',
+          description: 'Its lens is one blown sheet of glass; the light bends strangely.',
+          visualTags: 'green glass, spiral stairs',
+        },
+        {
+          id: 'loc-wharf',
+          name: 'Salt Wharf',
+          description: 'Rotten planks and crates that are always one tide early.',
+          image: svgPortrait('Wharf'),
+        },
+      ],
+    },
+  ];
+}
+
+/** Chats on the mock world card, with the entries discovered during them. */
+function demoChats(): MockChat[] {
+  return [
+    {
+      id: 'demo-chat-harbour',
+      cardId: 'demo-harbour',
+      title: 'The Thirteenth Bell',
+      npcs: [
+        {
+          id: 'chat-npc-stranger',
+          name: 'The Stranger',
+          description: 'Someone who came in with the wrong tide and has not left.',
+        },
+      ],
+      locations: [
+        {
+          id: 'chat-loc-belltower',
+          name: 'The Bell Tower',
+          description: 'Thirteen ropes for twelve bells.',
+        },
+      ],
     },
   ];
 }
@@ -192,12 +270,30 @@ const MOCK_CAPABILITIES: ImageCapabilities = {
 };
 
 const MOCK_TEXT_CONNECTIONS: TextConnection[] = [
-  { id: 'mock-main', name: 'Mock main connection', preset: 'custom', isDefault: true },
-  { id: 'mock-second', name: 'Mock second connection', preset: 'openrouter', isDefault: false },
+  {
+    id: 'mock-main',
+    name: 'Mock main connection',
+    preset: 'custom',
+    isDefault: true,
+    models: [
+      { id: 'mock-model-1', label: 'Mock Model 1' },
+      { id: 'mock-model-2', label: 'Mock Model 2' },
+    ],
+    defaultModel: 'mock-model-1',
+  },
+  { id: 'mock-second', name: 'Mock second connection', preset: 'openrouter', isDefault: false, models: [] },
 ];
 
 const MOCK_IMAGE_CONNECTIONS = [
-  { id: 'mock-images', name: 'Mock image backend', backend: 'mock', capabilities: MOCK_CAPABILITIES, isDefault: true },
+  {
+    id: 'mock-images',
+    name: 'Mock image backend',
+    backend: 'mock',
+    capabilities: MOCK_CAPABILITIES,
+    isDefault: true,
+    models: [{ id: 'mock-model-1', label: 'Mock Model 1' }],
+    defaultModel: 'mock-model-1',
+  },
 ];
 
 /** The text of a message's content, whether it is a string or v2 parts. */
@@ -267,6 +363,7 @@ async function fakeProgress(
 
 export function createMockHost(): Mezzanine {
   const cards = demoCards();
+  const chats = demoChats();
   const storagePrefix = 'mezzanine-mock:';
   const blobPrefix = 'mezzanine-mock-blob:';
   /** localStorage is small; bigger blobs stay in memory only. */
@@ -362,6 +459,63 @@ export function createMockHost(): Mezzanine {
         const found = cards.find((c) => c.id === id);
         if (!found) throw new MezzanineError('failed', 'Card not found.');
         found.portrait = image;
+        return { ok: true };
+      },
+      images: async (id): Promise<CardsImagesResult> => {
+        log('cards.images', { id });
+        const found = cards.find((c) => c.id === id);
+        if (!found) throw new MezzanineError('failed', 'Card not found.');
+        const toEntry = (e: MockImageEntry, source: 'card' | 'chat', chat?: MockChat): CardImageEntry => ({
+          id: e.id,
+          name: e.name,
+          description: e.description,
+          ...(e.visualTags ? { visualTags: e.visualTags } : {}),
+          ...(e.image ? { image: e.image } : {}),
+          source,
+          ...(chat ? { chatId: chat.id, chatTitle: chat.title } : {}),
+        });
+        // The mock holds chat.read, so chat-discovered entries are included.
+        const own = chats.filter((c) => c.cardId === id);
+        return {
+          ...(found.portrait ? { portrait: found.portrait } : {}),
+          npcs: [
+            ...(found.npcs ?? []).map((e) => toEntry(e, 'card')),
+            ...own.flatMap((c) => c.npcs.map((e) => toEntry(e, 'chat', c))),
+          ],
+          locations: [
+            ...(found.locations ?? []).map((e) => toEntry(e, 'card')),
+            ...own.flatMap((c) => c.locations.map((e) => toEntry(e, 'chat', c))),
+          ],
+        };
+      },
+      setImage: async (params: CardsSetImageParams): Promise<{ ok: true }> => {
+        log('cards.setImage', { ...params, image: `${params.image.slice(0, 40)}…` });
+        const found = cards.find((c) => c.id === params.id);
+        if (!found) throw new MezzanineError('failed', 'Card not found.');
+        if (params.target === 'portrait') {
+          found.portrait = params.image;
+          return { ok: true };
+        }
+        if (!params.targetId) {
+          throw new MezzanineError('bad_request', 'targetId is required for "npc" and "location".');
+        }
+        const key = params.target === 'npc' ? 'npcs' : 'locations';
+        if (params.chatId) {
+          const chat = chats.find((c) => c.id === params.chatId);
+          if (!chat) throw new MezzanineError('failed', 'Chat not found.');
+          if (chat.cardId !== params.id) {
+            throw new MezzanineError('failed', `Chat "${chat.title}" does not belong to card "${found.name}".`);
+          }
+          const target = chat[key].find((e) => e.id === params.targetId);
+          if (!target) throw new MezzanineError('failed', `No such ${params.target} in chat "${chat.title}".`);
+          target.image = params.image;
+          return { ok: true };
+        }
+        const list = (found[key] ??= []);
+        const target = list.find((e) => e.id === params.targetId);
+        if (!target) throw new MezzanineError('failed', `No such ${params.target} on card "${found.name}".`);
+        target.image = params.image;
+        found.updatedAt = Date.now();
         return { ok: true };
       },
     },

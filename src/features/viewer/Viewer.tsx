@@ -11,7 +11,6 @@ import {
   MoreVertical,
   Send,
   Trash2,
-  UserRound,
 } from 'lucide-react';
 import { pickForDramatis, useDramatis } from '../../lib/dramatis';
 import { db, type Project } from '../../db/schema';
@@ -27,8 +26,7 @@ import { askConfirm } from '../../components/ConfirmDialog';
 import { useIsMobile } from '../../lib/useMobile';
 import { useTools } from './ToolsContext';
 import { IS_ADDON } from '../../config';
-import { useImageAsPortrait } from '../../addon/actions';
-import { errMsg } from '../../lib/http';
+import { CardImageButton } from '../../addon/CardImageButton';
 
 export function Viewer({ project, imageId }: { project: Project; imageId: string }) {
   const img = useLiveQuery(() => db.images.get(imageId), [imageId], null);
@@ -103,17 +101,9 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [img]);
 
-  // Addon build, card-linked project: set this image as the Mezzanine card's portrait.
+  // Addon build, card-linked project: the card button lives in a module the
+  // web build stubs (src/addon/CardImageButton.tsx).
   const cardLinked = IS_ADDON && !!project.mezzanineCardId;
-  const useAsPortrait = async () => {
-    if (!img) return;
-    try {
-      await useImageAsPortrait(project, img);
-      toast('Portrait updated', 'success');
-    } catch (e) {
-      toast(errMsg(e));
-    }
-  };
 
   if (!img) return null;
 
@@ -145,15 +135,7 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
           >
             <Download size={16} />
           </button>
-          {cardLinked && (
-            <button
-              className="btn-primary shrink-0 px-2 py-1 text-xs whitespace-nowrap"
-              title="Set this image as the Mezzanine card's portrait"
-              onClick={() => void useAsPortrait()}
-            >
-              <UserRound size={13} /> Use as portrait
-            </button>
-          )}
+          {cardLinked && <CardImageButton project={project} img={img} buttonClassName="px-2 py-1" />}
           <div className="relative">
             <button className="btn-ghost" title="More actions" aria-label="More actions" onClick={() => setMenu((m) => !m)}>
               <MoreVertical size={16} />
@@ -222,15 +204,7 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
               <Send size={13} /> Use in Dramatis
             </button>
           )}
-          {cardLinked && (
-            <button
-              className="btn-primary mr-1 shrink-0 px-2.5 py-1 text-xs whitespace-nowrap"
-              title="Set this image as the Mezzanine card's portrait"
-              onClick={() => void useAsPortrait()}
-            >
-              <UserRound size={13} /> Use as portrait
-            </button>
-          )}
+          {cardLinked && <CardImageButton project={project} img={img} buttonClassName="mr-1 px-2.5 py-1" />}
           <button className="btn-ghost" title="Use in chat" onClick={() => (attach(project.id, img.id), toast('Attached to chat', 'info'))}>
             <MessageSquarePlus size={15} />
           </button>

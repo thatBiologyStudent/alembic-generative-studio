@@ -74,6 +74,25 @@ export interface Character {
   name: string;
   prompt: string;
   imageId?: string;
+  /** Addon build only: the Mezzanine world target key this character was synced from (`npc:<id>` / `npc:<chatId>:<id>`). */
+  mzKey?: string;
+}
+
+/** Addon build only: one assignable image slot on a Mezzanine world card (portrait, NPC or location). */
+export interface WorldTarget {
+  /** Stable key: `portrait`, `npc:<id>`, `npc:<chatId>:<id>`, `location:<id>`, `location:<chatId>:<id>`. */
+  key: string;
+  kind: 'portrait' | 'npc' | 'location';
+  targetId?: string;
+  chatId?: string;
+  chatTitle?: string;
+  name: string;
+  description: string;
+  visualTags?: string;
+  /** Alembic image id currently assigned to this target. */
+  imageId?: string;
+  /** Set when the target disappeared from the host card; kept (hidden in the UI) instead of deleted. */
+  missing?: boolean;
 }
 
 export interface Project {
@@ -83,6 +102,8 @@ export interface Project {
   updatedAt: number;
   /** Addon build only: the Mezzanine card this project was opened from ("Design portrait in Alembic"). */
   mezzanineCardId?: string;
+  /** Addon build only: world-card targets synced from the host (mz.cards.images), with the last sync time. */
+  mezzanineWorld?: { targets: WorldTarget[]; syncedAt: number };
   llmConnId?: string;
   llmModel?: string;
   /** "Generate" slot (txt2img; also edits/upscales when their slots are empty) */
