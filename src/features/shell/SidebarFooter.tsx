@@ -4,6 +4,7 @@ import { Settings, Sparkles } from 'lucide-react';
 import { APP_VERSION } from '../../changelog';
 import { safeGet, safeSet } from '../../lib/storage';
 import { CommunityLinks } from '../../components/CommunityLinks';
+import { IS_ADDON } from '../../config';
 import { InstallButton } from '../../components/Pwa';
 import { BackLink } from '../../components/BackLink';
 import { WhatsNewDialog } from './WhatsNew';
@@ -44,7 +45,7 @@ export function SidebarFooter({ rail = false, settingsRow = false }: { rail?: bo
         <Link to="/settings" state={{ background: location }} title="Settings" aria-label="Settings" className="btn-ghost h-9 w-9">
           <Settings size={16} />
         </Link>
-        <CommunityLinks compact vertical buttonClassName="h-9 w-9" />
+        {!IS_ADDON && <CommunityLinks compact vertical buttonClassName="h-9 w-9" />}
         <WhatsNewDialog open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
       </div>
     );
@@ -70,7 +71,7 @@ export function SidebarFooter({ rail = false, settingsRow = false }: { rail?: bo
           <span>Settings</span>
         </Link>
       )}
-      <CommunityLinks variant="footer" />
+      {!IS_ADDON && <CommunityLinks variant="footer" />}
       <BackLink compact />
       <WhatsNewDialog open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
     </div>

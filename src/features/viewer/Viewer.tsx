@@ -11,6 +11,7 @@ import {
   MoreVertical,
   Send,
   Trash2,
+  UserRound,
 } from 'lucide-react';
 import { pickForDramatis, useDramatis } from '../../lib/dramatis';
 import { db, type Project } from '../../db/schema';
@@ -25,6 +26,9 @@ import { PhoneToolPanel } from './PhoneToolPanel';
 import { askConfirm } from '../../components/ConfirmDialog';
 import { useIsMobile } from '../../lib/useMobile';
 import { useTools } from './ToolsContext';
+import { IS_ADDON } from '../../config';
+import { useImageAsPortrait } from '../../addon/actions';
+import { errMsg } from '../../lib/http';
 
 export function Viewer({ project, imageId }: { project: Project; imageId: string }) {
   const img = useLiveQuery(() => db.images.get(imageId), [imageId], null);
@@ -99,6 +103,18 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [img]);
 
+  // Addon build, card-linked project: set this image as the Mezzanine card's portrait.
+  const cardLinked = IS_ADDON && !!project.mezzanineCardId;
+  const useAsPortrait = async () => {
+    if (!img) return;
+    try {
+      await useImageAsPortrait(project, img);
+      toast('Portrait updated', 'success');
+    } catch (e) {
+      toast(errMsg(e));
+    }
+  };
+
   if (!img) return null;
 
   return (
@@ -129,6 +145,15 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
           >
             <Download size={16} />
           </button>
+          {cardLinked && (
+            <button
+              className="btn-primary shrink-0 px-2 py-1 text-xs whitespace-nowrap"
+              title="Set this image as the Mezzanine card's portrait"
+              onClick={() => void useAsPortrait()}
+            >
+              <UserRound size={13} /> Use as portrait
+            </button>
+          )}
           <div className="relative">
             <button className="btn-ghost" title="More actions" aria-label="More actions" onClick={() => setMenu((m) => !m)}>
               <MoreVertical size={16} />
@@ -149,9 +174,11 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
                   >
                     <MessageSquarePlus size={14} /> Use in chat
                   </button>
-                  <button className="btn-ghost w-full justify-start" onClick={() => (url && window.open(url, '_blank'), setMenu(false))}>
-                    <ExternalLink size={14} /> Open original
-                  </button>
+                  {!IS_ADDON && (
+                    <button className="btn-ghost w-full justify-start" onClick={() => (url && window.open(url, '_blank'), setMenu(false))}>
+                      <ExternalLink size={14} /> Open original
+                    </button>
+                  )}
                   {dramatis && (
                     <button className="btn-ghost w-full justify-start" onClick={() => (void pickForDramatis(img.blob), setMenu(false))}>
                       <Send size={14} /> Use in Dramatis
@@ -195,15 +222,26 @@ export function Viewer({ project, imageId }: { project: Project; imageId: string
               <Send size={13} /> Use in Dramatis
             </button>
           )}
+          {cardLinked && (
+            <button
+              className="btn-primary mr-1 shrink-0 px-2.5 py-1 text-xs whitespace-nowrap"
+              title="Set this image as the Mezzanine card's portrait"
+              onClick={() => void useAsPortrait()}
+            >
+              <UserRound size={13} /> Use as portrait
+            </button>
+          )}
           <button className="btn-ghost" title="Use in chat" onClick={() => (attach(project.id, img.id), toast('Attached to chat', 'info'))}>
             <MessageSquarePlus size={15} />
           </button>
           <button className="btn-ghost" title="Favourite" onClick={() => db.images.update(img.id, { favorite: img.favorite ? 0 : 1 })}>
             <Heart size={15} className={img.favorite ? 'fill-pink-500 text-pink-500' : ''} />
           </button>
-          <button className="btn-ghost" title="Open original in new tab" onClick={() => url && window.open(url, '_blank')}>
-            <ExternalLink size={15} />
-          </button>
+          {!IS_ADDON && (
+            <button className="btn-ghost" title="Open original in new tab" onClick={() => url && window.open(url, '_blank')}>
+              <ExternalLink size={15} />
+            </button>
+          )}
           <button className="btn-ghost" title="Download" onClick={() => downloadBlob(img.blob, `${img.id}.${extFromType(img.blob.type)}`)}>
             <Download size={15} />
           </button>

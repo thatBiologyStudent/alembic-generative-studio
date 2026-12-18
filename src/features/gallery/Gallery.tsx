@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, CheckSquare, Download, Heart, ImagePlus, MessageSquarePlus, Send, Trash2, Upload, X } from 'lucide-react';
+import { Check, CheckSquare, Download, Heart, ImagePlus, MessageSquarePlus, Send, Trash2, Upload, UserRound, X } from 'lucide-react';
 import { approveImage } from '../../agent/verify';
 import { pickForDramatis, useDramatis } from '../../lib/dramatis';
 import { db, type ImageRecord, type Project } from '../../db/schema';
@@ -10,6 +10,8 @@ import { downloadBlob, extFromType } from '../../lib/image';
 import { errMsg } from '../../lib/http';
 import { useUI, type Job } from '../../store/ui';
 import { askConfirm } from '../../components/ConfirmDialog';
+import { IS_ADDON } from '../../config';
+import { useImageAsPortrait } from '../../addon/actions';
 
 /** Mezzanine centre-header button style (shared with the ProjectBar header). */
 const headerBtn =
@@ -49,6 +51,17 @@ export function Gallery({ project }: { project: Project }) {
     await deleteImages(ids);
     setSelected(null);
     toast(`Deleted ${ids.length} image${ids.length === 1 ? '' : 's'}`, 'success');
+  };
+
+  // Addon build, card-linked project: set an image as the Mezzanine card's portrait.
+  const cardLinked = IS_ADDON && !!project.mezzanineCardId;
+  const useAsPortrait = async (img: ImageRecord) => {
+    try {
+      await useImageAsPortrait(project, img);
+      toast('Portrait updated', 'success');
+    } catch (e) {
+      toast(errMsg(e));
+    }
   };
 
   const upload = async (files: Iterable<File>) => {
@@ -134,7 +147,7 @@ export function Gallery({ project }: { project: Project }) {
           {jobs.map((j) => (
             <JobTile key={j.id} job={j} />
           ))}
-          {images?.map((img) => <Tile key={img.id} img={img} selecting={!!selected} picked={!!selected?.has(img.id)} onPick={toggle} />)}
+          {images?.map((img) => <Tile key={img.id} img={img} selecting={!!selected} picked={!!selected?.has(img.id)} onPick={toggle} onUseAsPortrait={cardLinked ? useAsPortrait : undefined} />)}
         </div>
       </div>
     </div>
@@ -163,7 +176,7 @@ function JobTile({ job }: { job: Job }) {
   );
 }
 
-const Tile = memo(function Tile({ img, selecting, picked, onPick }: { img: ImageRecord; selecting: boolean; picked: boolean; onPick: (id: string) => void }) {
+const Tile = memo(function Tile({ img, selecting, picked, onPick, onUseAsPortrait }: { img: ImageRecord; selecting: boolean; picked: boolean; onPick: (id: string) => void; onUseAsPortrait?: (img: ImageRecord) => void }) {
   const url = useBlobUrl(img.thumb);
   const { setViewing, attach, toast } = useUI.getState();
   const stop = (e: React.MouseEvent) => e.stopPropagation();
@@ -203,6 +216,11 @@ const Tile = memo(function Tile({ img, selecting, picked, onPick }: { img: Image
       )}
       <div className={`absolute right-1.5 bottom-1.5 left-1.5 flex items-center gap-1 touch-show opacity-0 transition group-hover:opacity-100${selecting ? ' hidden' : ''}`}>
         <span className="min-w-0 flex-1 truncate text-[11px] text-zinc-200">{img.prompt}</span>
+        {onUseAsPortrait && (
+          <IconBtn title="Use as portrait" onClick={(e) => (stop(e), void onUseAsPortrait(img))}>
+            <UserRound size={13} />
+          </IconBtn>
+        )}
         {dramatis && (
           <IconBtn title="Use in Dramatis" onClick={(e) => (stop(e), void pickForDramatis(img.blob))}>
             <Send size={13} />

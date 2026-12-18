@@ -310,7 +310,7 @@ export const presetById = (id: string) => PRESETS.find((p) => p.id === id) ?? PR
 
 export const isLocalUrl = (u: string) => /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u);
 
-export const CHAT_API_LABEL: Record<ChatApi, string> = { openai: 'OpenAI-compatible', anthropic: 'Anthropic Messages', acp: 'ACP agent (local program)', demo: 'Demo' };
+export const CHAT_API_LABEL: Record<ChatApi, string> = { openai: 'OpenAI-compatible', anthropic: 'Anthropic Messages', acp: 'ACP agent (local program)', demo: 'Demo', mezzanine: 'Mezzanine text connection' };
 export const IMAGE_API_LABEL: Record<ImageApi, string> = {
   'openai-images': 'OpenAI Images API (/images/generations)',
   'chat-image': 'OpenRouter style (/images, or image output from chat)',
@@ -326,4 +326,5 @@ export const IMAGE_API_LABEL: Record<ImageApi, string> = {
   sogni: 'Sogni AI (creative workflows)',
   nvidia: 'NVIDIA NIM hosted image models',
   openart: 'OpenArt (MCP, sign in with your account)',
+  mezzanine: 'Mezzanine image connection',
 };

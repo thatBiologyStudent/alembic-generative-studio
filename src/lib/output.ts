@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { db, type ImageRecord } from '../db/schema';
 import { getSetting, setSetting } from '../db/repo';
 import { downloadBlob, extFromType } from './image';
+import { IS_ADDON } from '../config';
 
 /**
  * Automatic saving of generated images to disk.
@@ -183,6 +184,7 @@ async function saveOne(img: ImageRecord, s: OutputSettings): Promise<boolean> {
  * project folder. Never asks for permission: without access the files simply stay.
  */
 export async function removeSaved(images: ImageRecord[], projectName: string | undefined, projectGone = false): Promise<void> {
+  if (IS_ADDON) return; // addon build: no output folder, files live in Mezzanine's blob store
   if (!images.length) return;
   const s = await getOutputSettings();
   if (s.mode !== 'folder') return;
@@ -215,6 +217,7 @@ export async function removeSaved(images: ImageRecord[], projectName: string | u
  * (used when onlyPassed is on and the image was held back).
  */
 export async function autoSave(img: ImageRecord, phase: 'created' | 'passed' = 'created', heldForCheck = false): Promise<void> {
+  if (IS_ADDON) return; // addon build: no output folder / auto-download
   const s = await getOutputSettings();
   if (s.mode === 'off') return;
   if (img.op === 'upload' && !s.includeUploads) return;

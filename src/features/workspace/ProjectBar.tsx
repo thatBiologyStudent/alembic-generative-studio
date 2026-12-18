@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Download, Image as ImageIcon } from 'lucide-react';
+import { Check, Download, Image as ImageIcon } from 'lucide-react';
 import { db, type Project } from '../../db/schema';
 import { exportProject, updateProject } from '../../db/repo';
 import { downloadBlob } from '../../lib/image';
@@ -12,6 +12,8 @@ import { useBlobUrl } from '../../components/common';
 import { Button } from '../../ui';
 import { imageCountLabel } from '../projects/shared';
 import { HeaderSettingsButton, headerBtn } from '../shell/HeaderSettingsButton';
+import { IS_ADDON } from '../../config';
+import { finishAddon } from '../../addon/actions';
 
 export function ProjectBar({ project }: { project: Project }) {
   const mobile = useIsMobile();
@@ -25,6 +27,10 @@ export function ProjectBar({ project }: { project: Project }) {
       toast(errMsg(e));
     }
   };
+
+  // Addon build: Done flushes pending writes and closes the addon view (selecting
+  // the linked Mezzanine card afterwards, when there is one).
+  const done = () => void finishAddon(project.mezzanineCardId).catch((e) => toast(errMsg(e)));
 
   // desktop: the centre header — cover, name + model/size line, Export, Settings.
   // 57px incl. border so it ends on the same y as the sidebar and inspector headers.
@@ -41,6 +47,11 @@ export function ProjectBar({ project }: { project: Project }) {
           />
           {!!meta && <div className="truncate px-1 font-mono text-[10.5px] text-[#706D64]">{meta}</div>}
         </div>
+        {IS_ADDON && (
+          <button type="button" className={headerBtn} onClick={done} title="Done — close Alembic and return to Mezzanine">
+            <Check className="h-3.5 w-3.5 text-[#D99B3E]" /> Done
+          </button>
+        )}
         <button type="button" className={headerBtn} onClick={() => void exportZip()} title="Export project (.zip)">
           <Download className="h-3.5 w-3.5 text-[#D99B3E]" /> Export
         </button>
@@ -64,6 +75,9 @@ export function ProjectBar({ project }: { project: Project }) {
         {!!meta && <div className="truncate px-1 font-mono text-[10px] text-[#706D64]">{meta}</div>}
       </div>
       <BackLink compact />
+      {IS_ADDON && (
+        <Button variant="ghost" size="sm" iconOnly icon={<Check size={15} />} title="Done — close Alembic" aria-label="Done" onClick={done} />
+      )}
       <Button variant="ghost" size="sm" iconOnly icon={<Download size={15} />} title="Export project (.zip)" aria-label="Export project" onClick={() => void exportZip()} />
     </header>
   );

@@ -9,6 +9,7 @@ import { Button, cx } from '../../ui';
 import { useCreateProject, useProjectImport } from '../projects/shared';
 import { ProjectRows, ProjectSearch, useFilteredProjects } from '../projects/ProjectRows';
 import { SidebarFooter } from './SidebarFooter';
+import { IS_ADDON } from '../../config';
 
 /**
  * Desktop projects sidebar (Mezzanine look): brand, new/import/providers + search, project list, pinned footer.
@@ -113,7 +114,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                 onClick={() => nav('/settings', { state: settingsState })}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#2A2A34] bg-[#17171D] px-2 py-1.5 text-xs font-medium text-[#CFCBC0] transition-colors hover:bg-[#202028] hover:text-[#ECEAE4] focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
               >
-                <Settings className="h-3.5 w-3.5 text-accent" /> Providers
+                <Settings className="h-3.5 w-3.5 text-accent" /> {IS_ADDON ? 'Connections' : 'Providers'}
               </button>
             </div>
             {importInput}

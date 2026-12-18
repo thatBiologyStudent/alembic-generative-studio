@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Settings, Upload } from 'lucide-react';
 import { CommunityLinks } from '../../components/CommunityLinks';
+import { IS_ADDON } from '../../config';
 import { db } from '../../db/schema';
 import { asset } from '../../lib/base';
 import { BackLink } from '../../components/BackLink';
@@ -30,7 +31,7 @@ export function ProjectList() {
             <h1 className="text-base leading-tight whitespace-nowrap">
               <span className="font-display font-semibold">Alembic</span> <span className="font-normal text-muted">Generative Studio</span>
             </h1>
-            <p className="hidden text-xs text-muted sm:block">Bring your own keys · everything stays in this browser</p>
+            <p className="hidden text-xs text-muted sm:block">{IS_ADDON ? 'Uses your Mezzanine connections' : 'Bring your own keys · everything stays in this browser'}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -39,9 +40,9 @@ export function ProjectList() {
             <Upload size={15} /> Import
           </button>
           <InstallButton />
-          <CommunityLinks />
+          {!IS_ADDON && <CommunityLinks />}
           <Link to="/settings" state={{ background: location }} className="btn">
-            <Settings size={15} /> Providers
+            <Settings size={15} /> {IS_ADDON ? 'Connections' : 'Providers'}
           </Link>
           <button className="btn-primary" onClick={openCreate}>
             <Plus size={15} /> New project
@@ -55,8 +56,9 @@ export function ProjectList() {
             <img src={asset('logo.webp')} alt="" className="mx-auto mb-4 h-24 w-24" />
             <h2 className="mb-1 text-lg font-semibold">No projects yet</h2>
             <p className="mb-5 text-sm text-muted">
-              A project holds a chat, its images and generation settings. Offline demo connections are set up so you can try it right away;
-              add your own OpenAI, Claude, Ollama, A1111, SD.Next or ComfyUI in Settings → Providers.
+              {IS_ADDON
+                ? 'A project holds a chat, its images and generation settings. Chat and images use the connections set up in Mezzanine (Settings → Providers there).'
+                : 'A project holds a chat, its images and generation settings. Offline demo connections are set up so you can try it right away; add your own OpenAI, Claude, Ollama, A1111, SD.Next or ComfyUI in Settings → Providers.'}
             </p>
 
             <button className="btn-primary" onClick={openCreate}>

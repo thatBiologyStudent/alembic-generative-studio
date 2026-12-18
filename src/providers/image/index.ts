@@ -11,6 +11,7 @@ import { SogniImageBackend } from './sogni';
 import { NvidiaImageBackend } from './nvidia';
 import { OpenArtImageBackend } from './openart';
 import { GeminiImageBackend } from './gemini';
+import { MezzanineImageBackend } from './mezzanine';
 import { OpenAIImagesBackend } from './openaiImages';
 import type { ImageBackend } from './types';
 import { concurrencyOf, withSlot } from '../../lib/limit';
@@ -66,6 +67,8 @@ function createBackend(c: Connection): ImageBackend {
       return new NvidiaImageBackend(conn);
     case 'openart':
       return new OpenArtImageBackend(conn);
+    case 'mezzanine':
+      return new MezzanineImageBackend(conn);
     default:
       throw new Error(`${conn.name} is not set up for images`);
   }

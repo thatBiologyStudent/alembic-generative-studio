@@ -14,6 +14,7 @@ import { ProvidersSection } from './ProvidersSection';
 import { AgentPresetsSection } from './AgentPresetsSection';
 import { BackupSection, OutputSection } from './OutputAndBackup';
 import { WhatsNewDialog } from '../shell/WhatsNew';
+import { IS_ADDON } from '../../config';
 
 interface SectionDef {
   id: string;
@@ -31,7 +32,7 @@ interface SectionDef {
  * needs to change for the merge.
  */
 const SECTIONS: SectionDef[] = [
-  { id: 'providers', label: 'Providers', icon: Plug, group: 'Models', title: 'Providers', hint: 'Add as many as you like; pick the chat and image model per project under the chat box.' },
+  { id: 'providers', label: IS_ADDON ? 'Connections' : 'Providers', icon: Plug, group: 'Models', title: IS_ADDON ? 'Connections' : 'Providers', hint: IS_ADDON ? 'These come from Mezzanine; add or remove them in Mezzanine’s Settings → Providers.' : 'Add as many as you like; pick the chat and image model per project under the chat box.' },
   { id: 'presets', label: 'Assistant presets', icon: Sparkles, group: 'Models', title: 'Assistant presets', hint: 'Saved personas that replace the assistant’s built-in behaviour; activate one per project in the generation settings.' },
   // Client builds: add { id: 'sync', label: 'Sync over Wi-Fi', icon: Wifi, group: 'Your data', ... } here.
   // output / backup / data start with their own descriptive paragraph, so they get no header hint (no duplicate text)
@@ -41,7 +42,11 @@ const SECTIONS: SectionDef[] = [
   { id: 'about', label: 'About', icon: Info, group: 'App', title: 'About', hint: 'Where your keys live and how this app talks to providers.' },
 ];
 
-const GROUPS = [...new Set(SECTIONS.map((s) => s.group))];
+// Addon build: connections come from Mezzanine (read-only list), and there is no
+// output folder, backup/restore or local-data section — keep Providers + Presets.
+const VISIBLE_SECTIONS = IS_ADDON ? SECTIONS.filter((s) => s.id === 'providers' || s.id === 'presets') : SECTIONS;
+
+const GROUPS = [...new Set(VISIBLE_SECTIONS.map((s) => s.group))];
 
 /**
  * Settings as a dialog over the current view (react-router background-location pattern).
@@ -64,7 +69,7 @@ export function SettingsDialog() {
     });
   }, []);
 
-  const active = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
+  const active = VISIBLE_SECTIONS.find((s) => s.id === section) ?? VISIBLE_SECTIONS[0];
   const close = () => (background ? navigate(-1) : navigate('/'));
   const goSection = (id: string) => navigate(`/settings/${id}`, { replace: true, state: location.state });
 
@@ -93,7 +98,7 @@ export function SettingsDialog() {
             <Button variant="ghost" size="sm" iconOnly muteIcon icon={<X size={15} />} onClick={close} aria-label="Close" />
           </div>
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-3">
-            {SECTIONS.map((s) => (
+            {VISIBLE_SECTIONS.map((s) => (
               <span key={s.id} ref={s.id === active.id ? activeChipRef : undefined} className="shrink-0">
                 <Chip active={s.id === active.id} onClick={() => goSection(s.id)} icon={<s.icon size={12} />}>
                   {s.label}
@@ -113,7 +118,7 @@ export function SettingsDialog() {
             {GROUPS.map((g) => (
               <div key={g} className="mt-3 first:mt-1">
                 <div className="px-2 pb-1 text-[11px] font-medium text-[#9C988D]">{g}</div>
-                {SECTIONS.filter((s) => s.group === g).map((s) => (
+                {VISIBLE_SECTIONS.filter((s) => s.group === g).map((s) => (
                   <button
                     key={s.id}
                     onClick={() => goSection(s.id)}

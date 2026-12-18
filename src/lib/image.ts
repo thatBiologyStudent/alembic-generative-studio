@@ -1,3 +1,7 @@
+import { IS_ADDON } from '../config';
+import { getMz } from '../addon/host';
+import { blobToDataUrl as addonBlobToDataUrl } from '../addon/blobUrl';
+
 export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -171,6 +175,17 @@ export async function maskToAlphaMask(mask: Blob, width: number, height: number)
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
+  // Addon build: anchor downloads are blocked in the sandboxed frame, so the
+  // file goes through the host's save dialog instead (mz.files.save).
+  if (IS_ADDON) {
+    const mz = getMz();
+    if (mz) {
+      void addonBlobToDataUrl(blob)
+        .then((dataUrl) => mz.files.save({ name: filename, dataUrl }))
+        .catch((err: unknown) => console.warn('Could not save the file through Mezzanine', err));
+      return;
+    }
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

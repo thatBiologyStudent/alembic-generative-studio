@@ -11,6 +11,8 @@ import { POSE_IMAGE_NOTE, poseFor, withPoseText } from './pose';
 import { sizeFor, SMALL_EDGE } from '../lib/size';
 import { concurrencyOf, pool } from '../lib/limit';
 import { coverResize, imageSize } from '../lib/image';
+import { IS_ADDON } from '../config';
+import { defaultChatConnection, defaultImageConnection } from '../addon/connections';
 
 export interface SlotTarget {
   conn: Connection;
@@ -43,7 +45,20 @@ export async function resolveSlot(project: Project, slot: ImageSlot): Promise<Sl
   }
   if (slot === 'img2img') return resolveSlot(project, 'edit');
   const gen = slot === 'generate' ? undefined : await slotConn(project, 'generate');
-  if (!gen) return undefined;
+  if (!gen) {
+    // Addon build: no slot set (or its connection is gone) → the host's default
+    // image connection, with its first model when the app needs one.
+    if (IS_ADDON) {
+      const fallback = await defaultImageConnection();
+      if (fallback) {
+        const backend = getImageBackend(fallback);
+        if (slot === 'upscale') return backend.capabilities.upscale ? { conn: fallback, backend, inherited: true } : undefined;
+        const model = project[SLOT_FIELDS[slot].model] || fallback.imageModels?.[0];
+        return { conn: fallback, backend, model, inherited: true };
+      }
+    }
+    return undefined;
+  }
   const backend = getImageBackend(gen.conn);
   if (slot === 'upscale') return backend.capabilities.upscale ? { conn: gen.conn, backend, inherited: true } : undefined;
   const model = gen.model ?? gen.conn.imageModels?.[0];
@@ -127,8 +142,13 @@ export async function resolveImageBackend(project: Project): Promise<{ conn: Con
 
 export async function resolveLLMConn(project: Project): Promise<Connection> {
   const conn = project.llmConnId ? await db.connections.get(project.llmConnId) : undefined;
-  if (!conn?.chatApi) throw new Error('No chat model selected. Pick one with the model picker under the chat box, or add a provider in Settings.');
-  return conn;
+  if (conn?.chatApi) return conn;
+  // Addon build: an unset (or stale) chat slot falls back to the host's default text connection.
+  if (IS_ADDON) {
+    const fallback = await defaultChatConnection();
+    if (fallback) return fallback;
+  }
+  throw new Error('No chat model selected. Pick one with the model picker under the chat box, or add a provider in Settings.');
 }
 
 type Op =

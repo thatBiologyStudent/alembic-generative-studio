@@ -3,6 +3,7 @@ import { db, DEFAULT_GEN, type Connection, type ImageRecord, type Message, type 
 import { uid } from '../lib/id';
 import { extFromType, imageSize, makeThumb, withMediaType } from '../lib/image';
 import { removeSaved } from '../lib/output';
+import { IS_ADDON } from '../config';
 
 export async function createProject(name: string): Promise<Project> {
   const now = Date.now();
@@ -11,7 +12,9 @@ export async function createProject(name: string): Promise<Project> {
   const pick = async (key: 'lastChat' | 'lastImage', has: (c: Connection) => boolean, models: (c: Connection) => string[] | undefined) => {
     const last = await getSetting<ModelRef>(key);
     if (last && conns.some((c) => c.id === last.connId && has(c))) return last;
-    const c = conns.find(has);
+    // Addon build: prefer the host's default connection over list order.
+    const ordered = IS_ADDON ? [...conns].sort((a, b) => Number(b.extra?.mzDefault ?? false) - Number(a.extra?.mzDefault ?? false)) : conns;
+    const c = ordered.find(has);
     return c ? { connId: c.id, model: models(c)?.[0] ?? '' } : undefined;
   };
   const chat = await pick('lastChat', (c) => !!c.chatApi, (c) => c.chatModels);

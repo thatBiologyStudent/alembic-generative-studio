@@ -1,6 +1,8 @@
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'fs';
+import path from 'path';
 import { VitePWA } from 'vite-plugin-pwa';
 import { handleProxy } from './server/proxyCore';
 import { handleAcp } from './server/acpBridge';
@@ -69,45 +71,190 @@ function studioAcp(): Plugin {
   };
 }
 
-export default defineConfig({
-  // Serve from a sub-path when hosted inside another site, e.g. APP_BASE=/tools/alembic/ (default: site root).
-  base: process.env.APP_BASE || '/',
-  plugins: [
-    react(),
-    tailwindcss(),
-    studioProxy(),
-    studioAcp(),
-    // Installable app + offline app shell. Only the app's own files are cached: provider calls and
-    // /api/proxy always go to the network. Paths follow `base`, so sub-path hosting works too.
-    VitePWA({
-      registerType: 'prompt',
-      injectRegister: false, // registered from React (src/components/Pwa.tsx) to show an update notice
-      manifest: {
-        id: 'alembic-generative-studio',
-        name: 'Alembic Generative Studio',
-        short_name: 'Alembic',
-        description: 'Bring-your-own-key studio for AI image generation. Everything stays in your browser.',
-        lang: 'en',
-        display: 'standalone',
-        theme_color: '#0B0B0D',
-        background_color: '#0B0B0D',
-        categories: ['graphics', 'productivity'],
-        icons: [
-          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,png,webp,svg,ico,woff2}'],
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\/api\//],
-        cleanupOutdatedCaches: true,
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-      },
-      devOptions: { enabled: false },
-    }),
-  ],
-  server: { port: 5178, host: 'localhost' },
-  preview: { port: 5178, host: 'localhost' },
+/**
+ * Addon builds only (npm run build:addon / dev:addon, mode "addon"): serves
+ * addon/manifest.json at /manifest.json on the dev server and emits it (plus
+ * the icon) into the build, so Mezzanine's Developer mode can fetch
+ * <url>/manifest.json and the packed addon carries it. Also strips the Google
+ * Fonts links from index.html: the addon CSP allows no remote styles, so the
+ * fonts are bundled locally instead (src/addon/fonts.ts).
+ */
+/**
+ * Static loading state injected into #root for addon builds only (the web
+ * index.html keeps its watchdog). React's first render replaces it;
+ * src/addon/loadingState.ts updates the text during the blob preload and
+ * renders startup errors into the same root. Markup + inline styles only:
+ * the addon CSP allows style attributes (style-src 'unsafe-inline') but no
+ * inline scripts (script-src 'self').
+ */
+const ADDON_LOADING_HTML =
+  '<div id="alembic-addon-loading" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0B0B0D;font:14px system-ui,sans-serif">' +
+  '<div style="display:flex;flex-direction:column;align-items:center;gap:12px">' +
+  '<div style="width:26px;height:26px;border-radius:50%;border:3px solid #23232B;border-top-color:#D99B3E"></div>' +
+  '<div id="alembic-addon-loading-text" style="color:#9C988D">Loading Alembic…</div>' +
+  '</div></div>';
+
+function addonManifestPlugin(): Plugin {
+  const manifestPath = path.resolve(__dirname, 'addon/manifest.json');
+  const read = () => fs.readFileSync(manifestPath);
+  return {
+    name: 'alembic-addon-manifest',
+    configureServer(server) {
+      server.middlewares.use('/manifest.json', (_req, res) => {
+        res.setHeader('content-type', 'application/json');
+        res.end(read());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'manifest.json', source: read() });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'icon.png',
+        source: fs.readFileSync(path.resolve(__dirname, 'addon/icon.png')),
+      });
+    },
+    transformIndexHtml(html) {
+      // Attributes can come in any order (Alembic's stylesheet link has rel=
+      // before href=), so match the href anywhere in the tag.
+      return (
+        html
+          .replace(/\s*<link[^>]*rel="preconnect"[^>]*>/g, '')
+          .replace(/\s*<link[^>]*href="https:\/\/fonts\.(googleapis|gstatic)\.com[^>]*>/g, '')
+          // The web build's 8 s startup watchdog talks about the browser cache
+          // and service workers, which mean nothing inside Mezzanine, and the
+          // addon preload (all image blobs) can legitimately take longer than
+          // 8 s on a healthy start. Drop it and show the static loading state
+          // instead; startup errors are rendered by src/addon/loadingState.ts.
+          .replace(/\s*<script>\s*\/\/ Startup watchdog[\s\S]*?<\/script>/, '')
+          .replace('<div id="root"></div>', `<div id="root">${ADDON_LOADING_HTML}</div>`)
+      );
+    },
+  };
+}
+
+/**
+ * Web builds only: resolve addon-only modules to empty stubs. main.tsx imports
+ * the addon startup dynamically behind IS_ADDON and schema.ts imports
+ * fake-indexeddb statically, but Rollup keeps imports even in statically dead
+ * branches — without these stubs the web build would emit the SDK, the mock
+ * host and fake-indexeddb. Addon builds resolve the real modules.
+ */
+function stubAddonModulesPlugin(): Plugin {
+  const stubs: Record<string, string> = {
+    'fake-indexeddb': 'export const indexedDB = undefined; export const IDBKeyRange = undefined;',
+    './addon/startup': "export async function prepareAddonStartup() { return '/'; } export function renderAddonStartupError() {}",
+    './addon/fonts': 'export function installAddonFonts() {}',
+  };
+  const stubId = (source: string) => `\0stub-addon:${source}`;
+  return {
+    name: 'stub-addon-modules',
+    enforce: 'pre',
+    resolveId(source) {
+      if (source in stubs) return stubId(source);
+      return null;
+    },
+    load(id) {
+      if (id.startsWith('\0stub-addon:')) {
+        return stubs[id.slice('\0stub-addon:'.length)];
+      }
+      return null;
+    },
+  };
+}
+
+/**
+ * Addon builds only: stub the web-only modules that main.tsx still imports
+ * statically (they are never rendered in addon mode). Without this the addon
+ * build would fail on virtual:pwa-register (the PWA plugin is off) and would
+ * emit the Vercel analytics code.
+ */
+function stubWebOnlyModulesPlugin(): Plugin {
+  const stubs: Record<string, string> = {
+    'virtual:pwa-register/react':
+      'export function useRegisterSW() { return { needRefresh: [false, () => {}], offlineReady: [false, () => {}], updateServiceWorker: () => Promise.resolve() }; }',
+    'virtual:pwa-register': 'export function registerSW() { return () => Promise.resolve(); }',
+    '@vercel/analytics/react': 'export function Analytics() { return null; }',
+    '@vercel/analytics': 'export function track() {}',
+  };
+  const stubId = (source: string) => `\0stub-web-only:${source}`;
+  return {
+    name: 'stub-web-only-modules',
+    enforce: 'pre',
+    resolveId(source) {
+      if (source in stubs) return stubId(source);
+      return null;
+    },
+    load(id) {
+      if (id.startsWith('\0stub-web-only:')) {
+        return stubs[id.slice('\0stub-web-only:'.length)];
+      }
+      return null;
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  // Addon build: npm run build:addon / dev:addon (mode "addon", see .env.addon).
+  // The web build keeps every setting it had before.
+  const isAddon = mode === 'addon' || process.env.VITE_MEZZANINE_ADDON === '1';
+  return {
+    // Serve from a sub-path when hosted inside another site, e.g. APP_BASE=/tools/alembic/ (default: site root).
+    // Addon builds use relative paths: Mezzanine serves the files from a sub-path.
+    base: isAddon ? './' : process.env.APP_BASE || '/',
+    build: {
+      outDir: isAddon ? 'dist-addon' : 'dist',
+    },
+    plugins: [
+      react(),
+      tailwindcss(),
+      ...(isAddon
+        ? [stubWebOnlyModulesPlugin(), addonManifestPlugin()]
+        : [
+            stubAddonModulesPlugin(),
+            studioProxy(),
+            studioAcp(),
+            // Installable app + offline app shell. Only the app's own files are cached: provider calls and
+            // /api/proxy always go to the network. Paths follow `base`, so sub-path hosting works too.
+            VitePWA({
+              registerType: 'prompt',
+              injectRegister: false, // registered from React (src/components/Pwa.tsx) to show an update notice
+              manifest: {
+                id: 'alembic-generative-studio',
+                name: 'Alembic Generative Studio',
+                short_name: 'Alembic',
+                description: 'Bring-your-own-key studio for AI image generation. Everything stays in your browser.',
+                lang: 'en',
+                display: 'standalone',
+                theme_color: '#0B0B0D',
+                background_color: '#0B0B0D',
+                categories: ['graphics', 'productivity'],
+                icons: [
+                  { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
+                  { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
+                  { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+                ],
+              },
+              workbox: {
+                globPatterns: ['**/*.{js,css,html,png,webp,svg,ico,woff2}'],
+                navigateFallback: 'index.html',
+                navigateFallbackDenylist: [/\/api\//],
+                cleanupOutdatedCaches: true,
+                maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+              },
+              devOptions: { enabled: false },
+            }),
+          ]),
+    ],
+    server: isAddon
+      ? {
+          // Addon dev server (npm run dev:addon): plain Vite on 5192, CORS open —
+          // Mezzanine's addon frames have origin "null", which only passes with
+          // Access-Control-Allow-Origin: *.
+          port: 5192,
+          strictPort: true,
+          cors: { origin: '*' },
+        }
+      : { port: 5178, host: 'localhost' },
+    preview: isAddon ? { port: 5192, host: 'localhost' } : { port: 5178, host: 'localhost' },
+  };
 });

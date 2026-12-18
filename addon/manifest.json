@@ -1,0 +1,17 @@
+{
+  "id": "dev.thatbio.alembic",
+  "name": "Alembic",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "author": "thatBio",
+  "description": "An AI image studio with an agent: generate, edit and upscale images through your Mezzanine connections.",
+  "icon": "icon.png",
+  "entry": "index.html",
+  "permissions": ["llm.chat", "images.generate", "cards.read", "cards.write"],
+  "network": [],
+  "contributes": {
+    "page": { "title": "Alembic" },
+    "cardActions": [{ "id": "portrait", "label": "Design portrait in Alembic", "kinds": ["character"] }]
+  },
+  "repository": "https://github.com/thatBiologyStudent/Alembic-Generative-Studio"
+}

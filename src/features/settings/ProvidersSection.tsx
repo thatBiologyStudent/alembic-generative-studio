@@ -8,11 +8,45 @@ import { forgetModelLists } from '../../providers/models';
 import { askConfirm } from '../../components/ConfirmDialog';
 import { Badge, Button } from '../../ui';
 import { ConnectionDialog } from './ConnectionDialog';
+import { IS_ADDON } from '../../config';
 
-/** Providers list: connection row cards with Edit/Delete, Add provider, and the connection editor dialog. */
+/** Providers list: connection row cards with Edit/Delete, Add provider, and the connection editor dialog.
+ *  Addon build: read-only — the connections come from Mezzanine and are managed there. */
 export function ProvidersSection() {
   const conns = useLiveQuery(() => db.connections.toCollection().sortBy('createdAt'), []);
   const [editing, setEditing] = useState<{ conn?: Connection } | null>(null);
+
+  if (IS_ADDON) {
+    return (
+      <div>
+        <p className="mb-3 text-sm text-muted">
+          Connections come from Mezzanine. Add or remove providers in Mezzanine’s Settings → Providers; the list here refreshes on the next launch.
+        </p>
+        <div className="space-y-2">
+          {conns?.map((c) => {
+            const Icon = c.chatApi && c.imageApi ? Sparkles : c.imageApi ? ImageIcon : MessageSquare;
+            return (
+              <div key={c.id} className="flex items-center gap-3 rounded-xl border border-line bg-panel2 p-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1C1C22] text-accent">
+                  <Icon size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-medium text-[#ECEAE4]">
+                    {c.name}
+                    {c.chatApi && <Badge tone="blue">chat</Badge>}
+                    {c.imageApi && <Badge tone="amber">images</Badge>}
+                  </div>
+                  <div className="truncate font-mono text-[11px] text-[#706D64]">
+                    {c.chatApi === 'mezzanine' ? 'Mezzanine text connection' : `Mezzanine image connection${c.extra?.backend ? ` · ${c.extra.backend}` : ''}`}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

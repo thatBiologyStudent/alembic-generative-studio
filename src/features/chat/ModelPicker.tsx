@@ -22,6 +22,7 @@ import { Spinner } from '../../components/common';
 import { clearDismissed } from '../workspace/RecommendedHint';
 import { BING_SPEC, FLOW_SPEC, SidecarStatusDot } from '../settings/FlowSidecarStatus';
 import { cx } from '../../ui';
+import { IS_ADDON } from '../../config';
 
 const PER_PROVIDER = 60;
 
@@ -162,10 +163,16 @@ export function ModelPicker({ project, kind, slot = 'generate', compact, block }
               )}
               {conns.length === 0 && (
                 <div className="p-4 text-center text-sm text-muted">
-                  No provider offers {kind === 'chat' ? 'chat' : 'image'} models yet.{' '}
-                  <Link to="/settings" state={{ background: location }} className="text-accent2 hover:underline">
-                    Add one
-                  </Link>
+                  {IS_ADDON ? (
+                    <>No connection offers {kind === 'chat' ? 'chat' : 'image'} models yet — add one in Mezzanine’s Settings → Providers.</>
+                  ) : (
+                    <>
+                      No provider offers {kind === 'chat' ? 'chat' : 'image'} models yet.{' '}
+                      <Link to="/settings" state={{ background: location }} className="text-accent2 hover:underline">
+                        Add one
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -225,7 +232,7 @@ export function ModelPicker({ project, kind, slot = 'generate', compact, block }
               })}
             </div>
             <Link to="/settings" state={{ background: location }} className="flex items-center gap-1.5 border-t border-line px-3 py-2 text-xs text-muted hover:text-white">
-              <Settings size={12} className="text-accent" /> Manage providers
+              <Settings size={12} className="text-accent" /> {IS_ADDON ? 'Connections' : 'Manage providers'}
             </Link>
           </div>
         </>

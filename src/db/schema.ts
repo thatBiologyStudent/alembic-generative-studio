@@ -1,5 +1,7 @@
 import type { KeySettings } from '../lib/chromaKey';
 import Dexie, { type EntityTable } from 'dexie';
+import { indexedDB as fakeIndexedDB, IDBKeyRange as fakeIDBKeyRange } from 'fake-indexeddb';
+import { IS_ADDON } from '../config';
 
 export interface GenDefaults {
   width: number;
@@ -79,6 +81,8 @@ export interface Project {
   name: string;
   createdAt: number;
   updatedAt: number;
+  /** Addon build only: the Mezzanine card this project was opened from ("Design portrait in Alembic"). */
+  mezzanineCardId?: string;
   llmConnId?: string;
   llmModel?: string;
   /** "Generate" slot (txt2img; also edits/upscales when their slots are empty) */
@@ -151,10 +155,10 @@ export interface ImageRecord {
   createdAt: number;
 }
 
-/** Wire protocol used for chat. */
-export type ChatApi = 'openai' | 'anthropic' | 'acp' | 'demo';
-/** Wire protocol used for images. */
-export type ImageApi = 'openai-images' | 'chat-image' | 'gemini' | 'a1111' | 'sdnext' | 'comfyui' | 'demo' | 'flow-sidecar' | 'bing-sidecar' | 'cloudflare' | 'civitai' | 'nvidia' | 'openart' | 'sogni';
+/** Wire protocol used for chat. 'mezzanine' = the host's text connections (addon build only). */
+export type ChatApi = 'openai' | 'anthropic' | 'acp' | 'demo' | 'mezzanine';
+/** Wire protocol used for images. 'mezzanine' = the host's image connections (addon build only). */
+export type ImageApi = 'openai-images' | 'chat-image' | 'gemini' | 'a1111' | 'sdnext' | 'comfyui' | 'demo' | 'flow-sidecar' | 'bing-sidecar' | 'cloudflare' | 'civitai' | 'nvidia' | 'openart' | 'sogni' | 'mezzanine';
 
 /** A provider account / server. One provider can serve chat, images, or both with the same key. */
 export interface Connection {
@@ -209,7 +213,15 @@ export interface Setting {
   value: any;
 }
 
-export const db = new Dexie('ai-image-studio') as Dexie & {
+/**
+ * The app database. In the addon build the frame is sandboxed (no IndexedDB),
+ * so Dexie runs on fake-indexeddb — an in-memory IndexedDB — and
+ * src/addon/persistence.ts mirrors every change to Mezzanine's addon storage.
+ * The web build uses the browser's real IndexedDB, exactly as before.
+ */
+export const db = (IS_ADDON
+  ? new Dexie('ai-image-studio', { indexedDB: fakeIndexedDB, IDBKeyRange: fakeIDBKeyRange })
+  : new Dexie('ai-image-studio')) as Dexie & {
   projects: EntityTable<Project, 'id'>;
   messages: EntityTable<Message, 'id'>;
   images: EntityTable<ImageRecord, 'id'>;

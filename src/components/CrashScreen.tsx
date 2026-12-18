@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { IS_ADDON } from '../config';
 
 /** Unregisters the service worker and clears its caches, then reloads: gets rid of a stale offline copy of the app. */
 export async function clearAppCacheAndReload() {
@@ -25,7 +26,11 @@ export function CrashScreen({ error }: { error: unknown }) {
     <div className="flex min-h-dvh items-center justify-center bg-bg p-4 text-zinc-200">
       <div className="w-full max-w-lg space-y-3 rounded-xl border border-line bg-panel p-5">
         <h1 className="text-base font-semibold">Alembic hit an error</h1>
-        <p className="text-sm text-muted">Your projects, images and keys are safe: they stay in this browser. Reloading usually helps; if it keeps happening, clear the cached app.</p>
+        <p className="text-sm text-muted">
+          {IS_ADDON
+            ? 'Your projects and images are safe: they are stored in Mezzanine. Reloading usually helps.'
+            : 'Your projects, images and keys are safe: they stay in this browser. Reloading usually helps; if it keeps happening, clear the cached app.'}
+        </p>
         <pre className="max-h-48 overflow-auto rounded-md bg-bg p-2 text-[11px] whitespace-pre-wrap text-red-300 select-text">
           {msg}
           {stack ? `\n${stack}` : ''}
@@ -34,9 +39,11 @@ export function CrashScreen({ error }: { error: unknown }) {
           <button className="btn-primary" onClick={() => location.reload()}>
             Reload
           </button>
-          <button className="btn" onClick={() => void clearAppCacheAndReload()}>
-            Clear app cache and reload
-          </button>
+          {!IS_ADDON && (
+            <button className="btn" onClick={() => void clearAppCacheAndReload()}>
+              Clear app cache and reload
+            </button>
+          )}
           <button className="btn" onClick={() => void navigator.clipboard?.writeText(`${msg}\n${stack ?? ''}`)}>
             Copy error
           </button>
